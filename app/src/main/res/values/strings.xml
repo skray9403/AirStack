@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">AirStack</string>
+    <string name="widget_name">AirStack · Surajkund &amp; Delhi</string>
+    <string name="widget_description">Adaptive Pixel-style PM2.5, PM10, and PM1.0 widget from non-government optical and satellite sources with built-in stack cards.</string>
+</resources>
