@@ -2,6 +2,7 @@ package com.airstack.aqi.ui
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -36,12 +37,23 @@ import com.airstack.aqi.data.AppViewMode
 import com.airstack.aqi.data.LocationZone
 import com.airstack.aqi.data.MetricFocus
 import com.airstack.aqi.ui.components.AppleSmartStack
+import com.airstack.aqi.ui.components.DailyChecklistView
 import com.airstack.aqi.ui.components.ExpressiveDashboardView
-import com.airstack.aqi.ui.components.ExpressiveShapesView
+import com.airstack.aqi.ui.components.ExpressiveShapesRow
+import com.airstack.aqi.ui.components.MixMatchBuilderView
 import com.airstack.aqi.ui.theme.AirStackTheme
 import com.airstack.aqi.ui.theme.LocalAirTokens
+import com.airstack.aqi.widget.AirPebbleWidgetReceiver
 import com.airstack.aqi.widget.AirQualityWidgetReceiver
+import com.airstack.aqi.widget.DailyChecklistWidgetReceiver
 import kotlin.math.roundToInt
+
+private fun pinWidget(context: Context, cls: Class<*>) {
+    val mgr = AppWidgetManager.getInstance(context)
+    if (mgr.isRequestPinAppWidgetSupported) {
+        mgr.requestPinAppWidget(ComponentName(context, cls), null, null)
+    }
+}
 
 @Composable
 fun AirStackApp(viewModel: AirStackViewModel) {
@@ -65,7 +77,6 @@ fun AirStackApp(viewModel: AirStackViewModel) {
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -73,80 +84,78 @@ fun AirStackApp(viewModel: AirStackViewModel) {
                 ) {
                     Column {
                         Text("AirStack", color = tokens.primaryInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Surajkund & Delhi · Non-Gov Only", color = tokens.secondaryInk, fontSize = 12.sp)
+                        Text("Surajkund, Delhi & Daily Checklist", color = tokens.secondaryInk, fontSize = 12.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillButton(state.themeMode.label, tokens.tileSurface, tokens.primaryInk) {
-                            viewModel.cycleTheme()
-                        }
-                        PillButton(
-                            if (state.isRefreshing) "Syncing…" else "Sync",
-                            tokens.accentBlue,
-                            tokens.accentBlueInk
-                        ) { viewModel.refreshLive() }
+                        PillButton(state.themeMode.label, tokens.tileSurface, tokens.primaryInk) { viewModel.cycleTheme() }
+                        PillButton(if (state.isRefreshing) "Syncing…" else "Sync", tokens.accentBlue, tokens.accentBlueInk) { viewModel.refreshLive() }
                     }
                 }
 
-                // Zone + Metric Switcher Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LocationZone.entries.forEach { z ->
-                            val sel = z == state.activeZone
-                            PillButton(
-                                text = z.shortName,
-                                bg = if (sel) tokens.accentBlue else tokens.tileSurface,
-                                fg = if (sel) tokens.accentBlueInk else tokens.secondaryInk
-                            ) { viewModel.selectZone(z) }
+                // Zone + Metric Controls (shown on AQI views)
+                if (state.viewMode != AppViewMode.CHECKLIST && state.viewMode != AppViewMode.MIX_MATCH) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LocationZone.entries.forEach { z ->
+                                val sel = z == state.activeZone
+                                PillButton(z.shortName, if (sel) tokens.accentBlue else tokens.tileSurface, if (sel) tokens.accentBlueInk else tokens.secondaryInk) {
+                                    viewModel.selectZone(z)
+                                }
+                            }
                         }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MetricFocus.entries.forEach { m ->
-                            val sel = m == state.activeMetric
-                            PillButton(
-                                text = m.label,
-                                bg = if (sel) tokens.tileActive else tokens.tileSurface,
-                                fg = if (sel) tokens.primaryInk else tokens.secondaryInk
-                            ) { viewModel.selectMetric(m) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MetricFocus.entries.forEach { m ->
+                                val sel = m == state.activeMetric
+                                PillButton(m.label, if (sel) tokens.tileActive else tokens.tileSurface, if (sel) tokens.primaryInk else tokens.secondaryInk) {
+                                    viewModel.selectMetric(m)
+                                }
+                            }
                         }
                     }
                 }
 
-                state.statusMessage?.let { msg ->
-                    Text(msg, color = tokens.accentBlue, fontSize = 12.sp)
-                }
+                state.statusMessage?.let { Text(it, color = tokens.accentBlue, fontSize = 12.sp) }
 
-                // Active View Mode
                 val surajkund = state.snapshots.getValue(LocationZone.SURAJKUND)
                 val delhi = state.snapshots.getValue(LocationZone.DELHI)
+                val dayTasks = state.tasksForDate(state.selectedDate)
 
                 when (state.viewMode) {
                     AppViewMode.SMART_STACK -> {
-                        Text("SWIPE VERTICALLY · APPLE-STYLE SMART STACK", color = tokens.mutedInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("SWIPE VERTICALLY · MIX & MATCH SMART STACK", color = tokens.mutedInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         AppleSmartStack(
+                            modules = state.enabledModules,
                             surajkund = surajkund,
                             delhi = delhi,
+                            dayTasks = dayTasks,
+                            selectedDate = state.selectedDate,
                             activeMetric = state.activeMetric,
-                            onSelectZone = { viewModel.selectZone(it) }
+                            onSelectZone = { viewModel.selectZone(it) },
+                            onToggleTask = { viewModel.toggleTask(it) }
                         )
-                        ExpressiveShapesView(state.currentSnapshot) { viewModel.selectMetric(it) }
+                        ExpressiveShapesRow(state.currentSnapshot) { viewModel.selectMetric(it) }
+                    }
+                    AppViewMode.CHECKLIST -> {
+                        DailyChecklistView(
+                            availableDates = state.availableDates,
+                            selectedDate = state.selectedDate,
+                            dayTasks = dayTasks,
+                            onSelectDate = { viewModel.selectDate(it) },
+                            onToggleTask = { viewModel.toggleTask(it) }
+                        )
                     }
                     AppViewMode.DASHBOARD -> {
                         ExpressiveDashboardView(state.currentSnapshot, state.activeMetric) { viewModel.selectMetric(it) }
                     }
-                    AppViewMode.WATCHLIST -> {
-                        AppleSmartStack(
-                            surajkund = surajkund,
-                            delhi = delhi,
-                            activeMetric = state.activeMetric,
-                            onSelectZone = { viewModel.selectZone(it) }
+                    AppViewMode.MIX_MATCH -> {
+                        MixMatchBuilderView(
+                            enabledModules = state.enabledModules,
+                            onToggleModule = { viewModel.toggleModule(it) },
+                            onMoveUp = { viewModel.moveModuleUp(it) },
+                            onPinStack = { pinWidget(context, AirQualityWidgetReceiver::class.java) },
+                            onPinPebble = { pinWidget(context, AirPebbleWidgetReceiver::class.java) },
+                            onPinChecklist = { pinWidget(context, DailyChecklistWidgetReceiver::class.java) }
                         )
-                    }
-                    AppViewMode.SHAPES -> {
-                        ExpressiveShapesView(state.currentSnapshot) { viewModel.selectMetric(it) }
                     }
                     AppViewMode.SOURCES -> {
                         Surface(shape = RoundedCornerShape(26.dp), color = tokens.widgetSurface, modifier = Modifier.fillMaxWidth()) {
@@ -154,11 +163,7 @@ fun AirStackApp(viewModel: AirStackViewModel) {
                                 Text("Non-Gov Sources (${state.currentSnapshot.zone.displayName})", color = tokens.primaryInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 state.currentSnapshot.sources.forEach { s ->
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(tokens.tileSurface)
-                                            .padding(12.dp),
+                                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tokens.tileSurface).padding(12.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Column {
@@ -167,9 +172,7 @@ fun AirStackApp(viewModel: AirStackViewModel) {
                                         }
                                         Text(
                                             "2.5:${s.pm25.roundToInt()}  10:${s.pm10.roundToInt()}  1:${s.pm1?.roundToInt() ?: "—"}",
-                                            color = tokens.accentBlue,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
+                                            color = tokens.accentBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
@@ -178,37 +181,10 @@ fun AirStackApp(viewModel: AirStackViewModel) {
                     }
                 }
 
-                // Pin Home Screen Glance Widget Button
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = tokens.tileSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            val mgr = AppWidgetManager.getInstance(context)
-                            val provider = ComponentName(context, AirQualityWidgetReceiver::class.java)
-                            if (mgr.isRequestPinAppWidgetSupported) {
-                                mgr.requestPinAppWidget(provider, null, null)
-                            }
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("Pin Adaptive Widget to Home Screen", color = tokens.primaryInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text("Morphs 2×2 · 4×1 · 4×2 · 4×3 + tap-to-flip stack cards", color = tokens.secondaryInk, fontSize = 11.sp)
-                        }
-                        Text("Pin", color = tokens.accentBlue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
-                }
-
-                Spacer(Modifier.height(72.dp))
+                Spacer(Modifier.height(78.dp))
             }
 
-            // Bottom Floating Pixel Pill Bar (Multi-View Switcher)
+            // Bottom Floating Pixel Pill Bar
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -221,11 +197,9 @@ fun AirStackApp(viewModel: AirStackViewModel) {
             ) {
                 AppViewMode.entries.forEach { mode ->
                     val sel = mode == state.viewMode
-                    PillButton(
-                        text = mode.label,
-                        bg = if (sel) tokens.tileActive else tokens.sheet,
-                        fg = if (sel) tokens.primaryInk else tokens.secondaryInk
-                    ) { viewModel.selectViewMode(mode) }
+                    PillButton(mode.label, if (sel) tokens.tileActive else tokens.sheet, if (sel) tokens.primaryInk else tokens.secondaryInk) {
+                        viewModel.selectViewMode(mode)
+                    }
                 }
             }
         }
@@ -240,11 +214,7 @@ private fun PillButton(
     onClick: () -> Unit
 ) {
     Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 8.dp),
+        modifier = Modifier.clip(CircleShape).background(bg).clickable(onClick = onClick).padding(horizontal = 13.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(text = text, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

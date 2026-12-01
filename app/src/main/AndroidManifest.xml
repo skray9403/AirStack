@@ -20,16 +20,43 @@
             </intent-filter>
         </activity>
 
+        <!-- 1. Extensible Mix-and-Match Smart Stack Widget (Scrollable + Adaptive) -->
         <receiver
             android:name=".widget.AirQualityWidgetReceiver"
             android:exported="true"
-            android:label="@string/widget_name">
+            android:label="@string/widget_stack_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/air_quality_widget_info" />
+        </receiver>
+
+        <!-- 2. Organic Oval / Pebble / Scallop AQI Widget (Google Weather Parity) -->
+        <receiver
+            android:name=".widget.AirPebbleWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pebble_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/air_pebble_widget_info" />
+        </receiver>
+
+        <!-- 3. Daily Study Checklist Widget (YouTube & Task Deep Links) -->
+        <receiver
+            android:name=".widget.DailyChecklistWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_checklist_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/daily_checklist_widget_info" />
         </receiver>
     </application>
 </manifest>

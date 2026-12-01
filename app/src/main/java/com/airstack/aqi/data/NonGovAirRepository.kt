@@ -18,17 +18,10 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * Fetches live air quality data exclusively from non-government sources:
- * 1. AirGradient Open Citizen Optical Network (PM1.0, PM2.5, PM10)
- * 2. Open-Meteo / Copernicus CAMS Global Satellite Assimilation (PM2.5, PM10, hourly curve)
- * Official CPCB / DPCC / HSPCB / SAFAR stations are explicitly excluded.
- */
 class NonGovAirRepository(private val context: Context) {
 
-    private val prefs = context.getSharedPreferences("airstack_cache", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("airstack_cache_v2", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
-
     private val govBlocklist = listOf("cpcb", "dpcc", "hspcb", "safar", "imd", "gov.in")
 
     fun loadCachedSnapshots(): Map<LocationZone, ZoneSnapshot> {
@@ -36,6 +29,40 @@ class NonGovAirRepository(private val context: Context) {
         return runCatching {
             json.decodeFromString<Map<LocationZone, ZoneSnapshot>>(raw)
         }.getOrElse { defaultSnapshots() }
+    }
+
+    fun loadTasks(): List<StudyTaskItem> {
+        val completedIds = prefs.getStringSet(KEY_COMPLETED_TASKS, null)
+        return StudyChecklistCatalog.defaultTasks().map { task ->
+            if (completedIds == null) task else task.copy(completed = completedIds.contains(task.id))
+        }
+    }
+
+    fun toggleTaskCompleted(taskId: String): List<StudyTaskItem> {
+        val current = loadTasks()
+        val updated = current.map { if (it.id == taskId) it.copy(completed = !it.completed) else it }
+        val doneIds = updated.filter { it.completed }.map { it.id }.toSet()
+        prefs.edit().putStringSet(KEY_COMPLETED_TASKS, doneIds).apply()
+        return updated
+    }
+
+    fun loadEnabledModules(): List<StackModule> {
+        val raw = prefs.getString(KEY_MODULES, null) ?: return StackModule.entries.toList()
+        val parsed = raw.split(",").mapNotNull { name ->
+            StackModule.entries.firstOrNull { it.name == name }
+        }
+        return if (parsed.isEmpty()) StackModule.entries.toList() else parsed
+    }
+
+    fun saveEnabledModules(modules: List<StackModule>) {
+        val safe = if (modules.isEmpty()) listOf(StackModule.SURAJKUND_AQI) else modules
+        prefs.edit().putString(KEY_MODULES, safe.joinToString(",") { it.name }).apply()
+    }
+
+    fun loadSelectedDate(): String = prefs.getString(KEY_SELECTED_DATE, "2026-12-01") ?: "2026-12-01"
+
+    fun saveSelectedDate(date: String) {
+        prefs.edit().putString(KEY_SELECTED_DATE, date).apply()
     }
 
     suspend fun refreshAll(): Result<Map<LocationZone, ZoneSnapshot>> = withContext(Dispatchers.IO) {
@@ -71,16 +98,10 @@ class NonGovAirRepository(private val context: Context) {
                 }
 
                 val updatedSources = buildList {
-                    if (nearbyOptical.isNotEmpty()) {
-                        addAll(nearbyOptical)
-                    } else {
-                        addAll(existing.sources.filter { it.id.startsWith("ag_") })
-                    }
-                    if (camsResult != null) {
-                        add(camsResult.reading)
-                    } else {
-                        existing.sources.firstOrNull { it.id.startsWith("cams_") }?.let { add(it) }
-                    }
+                    if (nearbyOptical.isNotEmpty()) addAll(nearbyOptical)
+                    else addAll(existing.sources.filter { it.id.startsWith("ag_") })
+                    if (camsResult != null) add(camsResult.reading)
+                    else existing.sources.firstOrNull { it.id.startsWith("cams_") }?.let { add(it) }
                     addAll(retainedModels)
                 }.filterNot { src ->
                     govBlocklist.any { blocked -> src.name.lowercase().contains(blocked) }
@@ -102,21 +123,13 @@ class NonGovAirRepository(private val context: Context) {
     }
 
     private data class AgNode(
-        val id: String,
-        val name: String,
-        val lat: Double,
-        val lon: Double,
-        val pm1: Double?,
-        val pm25: Double,
-        val pm10: Double
+        val id: String, val name: String, val lat: Double, val lon: Double,
+        val pm1: Double?, val pm25: Double, val pm10: Double
     )
 
     private data class CamsFetch(
-        val reading: SourceReading,
-        val updatedLabel: String,
-        val tempC: Double,
-        val humidityPct: Int,
-        val windKmh: Double,
+        val reading: SourceReading, val updatedLabel: String,
+        val tempC: Double, val humidityPct: Int, val windKmh: Double,
         val hourly: List<HourlyPoint>
     )
 
@@ -139,12 +152,7 @@ class NonGovAirRepository(private val context: Context) {
                 if (govBlocklist.any { name.lowercase().contains(it) }) return@mapNotNull null
                 AgNode(
                     id = o["locationId"]?.jsonPrimitive?.content ?: name.hashCode().toString(),
-                    name = name,
-                    lat = lat,
-                    lon = lon,
-                    pm1 = pm1,
-                    pm25 = pm25,
-                    pm10 = pm10
+                    name = name, lat = lat, lon = lon, pm1 = pm1, pm25 = pm25, pm10 = pm10
                 )
             }
         }.getOrDefault(emptyList())
@@ -182,9 +190,7 @@ class NonGovAirRepository(private val context: Context) {
                 HourlyPoint(label, v25, v10)
             }
 
-            var temp = 17.0
-            var rh = 80
-            var wind = 2.5
+            var temp = 17.0; var rh = 80; var wind = 2.5
             if (wxBody != null) {
                 val wxCur = json.parseToJsonElement(wxBody).jsonObject["current"]?.jsonObject
                 temp = wxCur?.get("temperature_2m")?.jsonPrimitive?.doubleOrNull ?: temp
@@ -199,35 +205,23 @@ class NonGovAirRepository(private val context: Context) {
                     shortName = "Copernicus CAMS",
                     type = "EU Satellite Model",
                     distanceLabel = "0.0 km Grid",
-                    pm1 = null,
-                    pm25 = pm25,
-                    pm10 = pm10,
+                    pm1 = null, pm25 = pm25, pm10 = pm10,
                     timestamp = hhmm,
                     url = "https://open-meteo.com/en/docs/air-quality-api"
                 ),
-                updatedLabel = hhmm,
-                tempC = temp,
-                humidityPct = rh,
-                windKmh = wind,
-                hourly = points
+                updatedLabel = hhmm, tempC = temp, humidityPct = rh, windKmh = wind, hourly = points
             )
         }.getOrNull()
     }
 
     private fun httpGet(urlStr: String): String? = runCatching {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 8000
-            requestMethod = "GET"
+            connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
             setRequestProperty("Accept", "application/json")
         }
         try {
-            if (conn.responseCode in 200..299) {
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } else null
-        } finally {
-            conn.disconnect()
-        }
+            if (conn.responseCode in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else null
+        } finally { conn.disconnect() }
     }.getOrNull()
 
     private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -240,6 +234,9 @@ class NonGovAirRepository(private val context: Context) {
     }
 
     companion object {
-        private const val KEY_SNAPSHOTS = "snapshots_v1"
+        private const val KEY_SNAPSHOTS = "snapshots_v2"
+        private const val KEY_COMPLETED_TASKS = "completed_tasks_v2"
+        private const val KEY_MODULES = "enabled_modules_v2"
+        private const val KEY_SELECTED_DATE = "selected_date_v2"
     }
 }

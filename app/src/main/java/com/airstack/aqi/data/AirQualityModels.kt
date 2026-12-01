@@ -21,11 +21,25 @@ enum class MetricFocus(val label: String, val unit: String) {
     PM1("PM1.0", "µg/m³")
 }
 
+/**
+ * Extensible registry of modular widget cards that can be mixed, matched,
+ * toggled, and reordered in both the in-app Apple Smart Stack and the
+ * home-screen Glance Mix & Match Stack widget.
+ */
+@Serializable
+enum class StackModule(val title: String, val subtitle: String) {
+    SURAJKUND_AQI("Surajkund · Faridabad AQI", "Non-gov PM2.5, PM10 & PM1.0"),
+    DELHI_AQI("Delhi AQI", "Non-gov PM2.5, PM10 & PM1.0"),
+    DAILY_CHECKLIST("Daily Study Checklist", "Day-by-day tasks + YouTube deep links"),
+    PM1_OPTICAL("PM1.0 Optical Nodes", "Live AirGradient citizen laser sensors"),
+    HOURLY_CAMS("CAMS 6h Satellite Curve", "Hourly PM2.5 / PM10 dispersion forecast")
+}
+
 enum class AppViewMode(val label: String) {
     SMART_STACK("Stack"),
-    DASHBOARD("Dashboard"),
-    WATCHLIST("Watchlist"),
-    SHAPES("Shapes"),
+    CHECKLIST("Checklist"),
+    DASHBOARD("Weather"),
+    MIX_MATCH("Mix & Match"),
     SOURCES("Sources")
 }
 
@@ -94,6 +108,9 @@ data class ZoneSnapshot(
 @Immutable
 data class AirQualityUiState(
     val snapshots: Map<LocationZone, ZoneSnapshot> = defaultSnapshots(),
+    val tasks: List<StudyTaskItem> = StudyChecklistCatalog.defaultTasks(),
+    val selectedDate: String = "2026-12-01",
+    val enabledModules: List<StackModule> = StackModule.entries.toList(),
     val activeZone: LocationZone = LocationZone.SURAJKUND,
     val activeMetric: MetricFocus = MetricFocus.PM25,
     val viewMode: AppViewMode = AppViewMode.SMART_STACK,
@@ -103,6 +120,13 @@ data class AirQualityUiState(
 ) {
     val currentSnapshot: ZoneSnapshot
         get() = snapshots[activeZone] ?: defaultSnapshots().getValue(LocationZone.SURAJKUND)
+
+    val availableDates: List<String>
+        get() = tasks.map { it.date }.distinct().sorted()
+
+    fun tasksForDate(date: String): List<StudyTaskItem> =
+        tasks.filter { it.date == date || it.id == "meds_daily" }
+            .sortedBy { if (it.id == "meds_daily") "00:00" else it.timeLabel }
 }
 
 fun defaultSnapshots(): Map<LocationZone, ZoneSnapshot> = mapOf(

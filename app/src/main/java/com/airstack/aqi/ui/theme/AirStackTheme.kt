@@ -116,36 +116,25 @@ fun severityFor(metric: MetricFocus, value: Double?, tokens: AirTokens): Severit
 }
 
 @Composable
-fun AirStackTheme(
-    themeMode: ThemeMode,
-    content: @Composable () -> Unit
-) {
+fun AirStackTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
     val tokens = when (themeMode) {
         ThemeMode.PIXEL_DARK -> PixelDarkTokens
         ThemeMode.PIXEL_LIGHT -> PixelLightTokens
         ThemeMode.AMOLED -> AmoledTokens
     }
-
     val colorScheme = if (themeMode == ThemeMode.PIXEL_LIGHT) {
         lightColorScheme(
-            primary = tokens.accentBlue,
-            onPrimary = tokens.accentBlueInk,
-            background = tokens.canvas,
-            surface = tokens.widgetSurface,
-            onSurface = tokens.primaryInk,
-            onSurfaceVariant = tokens.secondaryInk
+            primary = tokens.accentBlue, onPrimary = tokens.accentBlueInk,
+            background = tokens.canvas, surface = tokens.widgetSurface,
+            onSurface = tokens.primaryInk, onSurfaceVariant = tokens.secondaryInk
         )
     } else {
         darkColorScheme(
-            primary = tokens.accentBlue,
-            onPrimary = tokens.accentBlueInk,
-            background = tokens.canvas,
-            surface = tokens.widgetSurface,
-            onSurface = tokens.primaryInk,
-            onSurfaceVariant = tokens.secondaryInk
+            primary = tokens.accentBlue, onPrimary = tokens.accentBlueInk,
+            background = tokens.canvas, surface = tokens.widgetSurface,
+            onSurface = tokens.primaryInk, onSurfaceVariant = tokens.secondaryInk
         )
     }
-
     CompositionLocalProvider(LocalAirTokens provides tokens) {
         MaterialTheme(colorScheme = colorScheme, content = content)
     }

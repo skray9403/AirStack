@@ -1,17 +1,6 @@
-# AirStack — Jetpack Compose + Glance Air Quality Widget
+# AirStack v2 — Jetpack Compose + Adaptive Glance Widgets
 
-Native Android Material 3 Expressive app + adaptive home-screen widget for **Surajkund (Faridabad)** and **Delhi** tracking **PM2.5, PM10, and PM1.0** from non-government sources only (CPCB/DPCC/HSPCB/SAFAR excluded).
-
-## Included
-- **In-app Apple-style Smart Stack** (`AppleSmartStack.kt`): vertically swipeable `VerticalPager` with depth scaling, side pill indicators, Surajkund / Delhi / PM1.0 Optical Nodes / CAMS 6h Sparkline cards.
-- **Multiple Views**: `Stack`, `Dashboard (4×3)`, `Watchlist`, `Shapes (Pebble & 12-Lobe Scallop)`, and `Sources`.
-- **Light, Pixel Dark & AMOLED Themes**: Instant theme toggle with full Material 3 contrast tokens.
-- **Adaptive Home-Screen Glance Widget** (`AirQualityGlanceWidget.kt`): Morphs across `2×2`, `4×1`, `4×2`, and `4×3` launcher bounds using `SizeMode.Responsive`, with tap-to-flip stack cards and WorkManager 30-min background sync.
-- **Live Non-Gov Sources**: [AirGradient Open Optical Network](https://www.airgradient.com/map/) (live PM1.0/PM2.5/PM10) + [Open-Meteo Copernicus CAMS](https://open-meteo.com/en/docs/air-quality-api).
-
-## Build
-Open in Android Studio (AGP 8.7+, JDK 17) or run:
-```bash
-gradle assembleDebug
-```
-Install `app/build/outputs/apk/debug/app-debug.apk`, then tap **Pin Adaptive Widget to Home Screen** inside the app.
+1st-party Pixel Material 3 Expressive Android app & home-screen widget suite featuring:
+1. **Mix & Match Scrollable Stack Widget** (`AirQualityWidgetReceiver`): Extensible `StackModule` registry—toggle and reorder Surajkund AQI, Delhi AQI, Daily Study Checklist, PM1.0 Optical Nodes, and Hourly CAMS Curve right inside the app, and scroll/flip them directly on your home screen.
+2. **Oval & Pebble AQI Widget** (`AirPebbleWidgetReceiver`): Google Weather-parity organic Pebble/Oval (`2×2`), 12-lobe Scallop (`2×2`), At-a-Glance Pill (`4×1`), and full-bleed Dashboard (`4×2`/`4×3`) that morph automatically as you resize.
+3. **Daily Study Checklist Widget** (`DailyChecklistWidgetReceiver`): Day-by-day checklist (Nov 25 – Dec 17 + daily Meds) synced from your Google Tasks with Prev/Next day switching, persistent checkboxes, and 1-tap YouTube marathon / Google Task deep links.

@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name">AirStack</string>
-    <string name="widget_name">AirStack · Surajkund &amp; Delhi</string>
-    <string name="widget_description">Adaptive Pixel-style PM2.5, PM10, and PM1.0 widget from non-government optical and satellite sources with built-in stack cards.</string>
+    <string name="widget_stack_name">AirStack · Mix &amp; Match Stack</string>
+    <string name="widget_stack_desc">Scrollable &amp; adaptive stack combining Surajkund/Delhi AQI, PM1.0 optical nodes, hourly trend, and Daily Checklist.</string>
+    <string name="widget_pebble_name">AirStack · Oval &amp; Pebble AQI</string>
+    <string name="widget_pebble_desc">Google Weather-parity organic oval/pebble widget that morphs across 2×2, 4×1, 4×2, and 4×3 sizes.</string>
+    <string name="widget_checklist_name">AirStack · Daily Study Checklist</string>
+    <string name="widget_checklist_desc">Day-by-day Material Expressive checklist from Nov 25 – Dec 17 with 1-tap YouTube marathon &amp; Google Task links.</string>
 </resources>
